@@ -36,9 +36,10 @@ class BookingController extends Controller
             'qty.min' => 'Minimal pemesanan 1 tiket.',
         ]);
 
-        $ticketType = TicketType::where('slug', $validated['ticketType'])
-            ->orWhere('id', $validated['ticketType'])
-            ->first();
+        $ticketTypeKey = $validated['ticketType'];
+        $ticketType = ctype_digit($ticketTypeKey)
+            ? TicketType::where('id', (int) $ticketTypeKey)->orWhere('slug', $ticketTypeKey)->first()
+            : TicketType::where('slug', $ticketTypeKey)->first();
 
         if (!$ticketType || !$ticketType->active) {
             return response()->json([

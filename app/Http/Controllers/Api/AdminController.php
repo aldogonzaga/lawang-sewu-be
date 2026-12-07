@@ -132,9 +132,9 @@ class AdminController extends Controller
 
     public function updateTicketType(Request $request, string $identifier): JsonResponse
     {
-        $ticketType = TicketType::where('id', $identifier)
-            ->orWhere('slug', $identifier)
-            ->firstOrFail();
+        $ticketType = ctype_digit($identifier)
+            ? TicketType::where('id', (int) $identifier)->orWhere('slug', $identifier)->firstOrFail()
+            : TicketType::where('slug', $identifier)->firstOrFail();
 
         $validated = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:120'],
@@ -173,9 +173,9 @@ class AdminController extends Controller
 
     public function destroyTicketType(string $identifier): JsonResponse
     {
-        $ticketType = TicketType::where('id', $identifier)
-            ->orWhere('slug', $identifier)
-            ->firstOrFail();
+        $ticketType = ctype_digit($identifier)
+            ? TicketType::where('id', (int) $identifier)->orWhere('slug', $identifier)->firstOrFail()
+            : TicketType::where('slug', $identifier)->firstOrFail();
 
         $ticketType->delete();
 
