@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class ApiIntegrationTest extends TestCase
@@ -180,5 +181,88 @@ class ApiIntegrationTest extends TestCase
         $this->withHeader('Authorization', "Bearer {$adminToken}")
             ->deleteJson("/api/admin/announcements/{$annId}")
             ->assertOk();
+    }
+
+    public function test_midtrans_snap_booking_sync_payment_and_webhook(): void
+    {
+        $serverKey = 'SB-Mid-server-test-key';
+        config([
+            'services.midtrans.server_key' => $serverKey,
+            'services.midtrans.client_key' => 'SB-Mid-client-test-key',
+            'services.midtrans.is_production' => false,
+        ]);
+
+        Http::fake([
+            'https://app.sandbox.midtrans.com/snap/v1/transactions' => Http::response([
+                'token' => 'snap-token-qris-123',
+                'redirect_url' => 'https://app.sandbox.midtrans.com/snap/v2/vtweb/snap-token-qris-123',
+            ], 201),
+            'https://api.sandbox.midtrans.com/v2/*/status' => Http::response([
+                'transaction_status' => 'pending',
+                'fraud_status' => 'accept',
+            ], 200),
+        ]);
+
+        $visitorLogin = $this->postJson('/api/auth/login', [
+            'identifier' => 'pengunjung',
+            'password' => 'pengunjung123',
+        ])->assertOk();
+        $visitorToken = $visitorLogin->json('token');
+
+        $created = $this->withHeader('Authorization', "Bearer {$visitorToken}")
+            ->postJson('/api/bookings', [
+                'ticketType' => 'reguler',
+                'date' => now()->format('Y-m-d'),
+                'qty' => 2,
+                'paymentMethod' => 'Midtrans (QRIS)',
+            ])->assertCreated()
+            ->assertJsonPath('snapToken', 'snap-token-qris-123')
+            ->assertJsonPath('clientKey', 'SB-Mid-client-test-key')
+            ->assertJsonPath('isProduction', false)
+            ->assertJsonPath('booking.status', 'Menunggu');
+
+        $bookingCode = $created->json('booking.code');
+
+        Http::assertSent(function ($request) {
+            return $request->url() === 'https://app.sandbox.midtrans.com/snap/v1/transactions'
+                && ($request['enabled_payments'] ?? []) === ['other_qris'];
+        });
+
+        // Invalid webhook signature is rejected
+        $this->postJson('/api/midtrans/webhook', [
+            'order_id' => $bookingCode,
+            'status_code' => '200',
+            'gross_amount' => '40000.00',
+            'transaction_status' => 'settlement',
+            'signature_key' => 'invalid-signature',
+        ])->assertForbidden();
+
+        // Sync payment when status becomes settlement
+        Http::fake([
+            "https://api.sandbox.midtrans.com/v2/{$bookingCode}/status" => Http::response([
+                'transaction_status' => 'settlement',
+                'fraud_status' => 'accept',
+            ], 200),
+        ]);
+
+        $this->withHeader('Authorization', "Bearer {$visitorToken}")
+            ->postJson("/api/bookings/{$bookingCode}/sync-payment")
+            ->assertOk()
+            ->assertJsonPath('booking.status', 'Unused');
+
+        // Valid webhook signature updates status to Dibatalkan on expire
+        $statusCode = '202';
+        $grossAmount = '40000.00';
+        $validSignature = hash('sha512', $bookingCode.$statusCode.$grossAmount.$serverKey);
+
+        $this->postJson('/api/midtrans/webhook', [
+            'order_id' => $bookingCode,
+            'status_code' => $statusCode,
+            'gross_amount' => $grossAmount,
+            'transaction_status' => 'expire',
+            'signature_key' => $validSignature,
+        ])->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('status', 'Dibatalkan');
     }
 }

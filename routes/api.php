@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BookingController;
+use App\Http\Controllers\Api\MidtransWebhookController;
 use App\Http\Controllers\Api\PublicCatalogController;
 use Illuminate\Support\Facades\Route;
 
@@ -11,6 +12,9 @@ Route::get('/health', fn () => response()->json(['ok' => true]));
 // Public catalog & announcements
 Route::get('/ticket-types', [PublicCatalogController::class, 'ticketTypes']);
 Route::get('/announcements', [PublicCatalogController::class, 'announcements']);
+
+// Midtrans Payment Notification Webhook
+Route::post('/midtrans/webhook', [MidtransWebhookController::class, 'handle']);
 
 // Visitor Auth
 Route::post('/auth/register', [AuthController::class, 'register']);
@@ -24,6 +28,7 @@ Route::middleware('auth.token')->group(function () {
     // Visitor Bookings
     Route::get('/bookings', [BookingController::class, 'index']);
     Route::post('/bookings', [BookingController::class, 'store']);
+    Route::post('/bookings/{code}/sync-payment', [BookingController::class, 'syncPayment']);
     Route::get('/bookings/{code}', [BookingController::class, 'show']);
 });
 
