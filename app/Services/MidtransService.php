@@ -24,6 +24,10 @@ class MidtransService
 
     public function isProduction(): bool
     {
+        if (str_starts_with($this->serverKey(), 'SB-')) {
+            return false;
+        }
+
         return (bool) config('services.midtrans.is_production', false);
     }
 
@@ -88,10 +92,9 @@ class MidtransService
         $data = $response->json();
 
         if (!$response->successful() || empty($data['token'])) {
-            $err = is_array($data['error_messages'] ?? null)
-                ? implode(', ', $data['error_messages'])
-                : ($data['status_message'] ?? 'Gagal membuat transaksi Midtrans Snap.');
-            throw new RuntimeException($err);
+            throw new RuntimeException(
+                $this->extractErrorMessage($response, is_array($data) ? $data : null, 'Gagal membuat transaksi Midtrans Snap.')
+            );
         }
 
         return [
@@ -121,10 +124,38 @@ class MidtransService
             return ['transaction_status' => 'pending'];
         }
         if (!$response->successful()) {
-            throw new RuntimeException($data['status_message'] ?? 'Gagal memeriksa status transaksi Midtrans.');
+            throw new RuntimeException(
+                $this->extractErrorMessage($response, $data, 'Gagal memeriksa status transaksi Midtrans.')
+            );
         }
 
         return $data;
+    }
+
+    private function extractErrorMessage(Response $response, ?array $data, string $fallback): string
+    {
+        $detail = '';
+        if (is_array($data['error_messages'] ?? null) && !empty($data['error_messages'])) {
+            $detail = implode(', ', $data['error_messages']);
+        } elseif (!empty($data['status_message'])) {
+            $detail = (string) $data['status_message'];
+        } elseif (!empty($data['error'])) {
+            $detail = (string) $data['error'];
+        } elseif (!empty($data['message'])) {
+            $detail = (string) $data['message'];
+        } else {
+            $rawBody = trim(strip_tags($response->body()));
+            if ($rawBody !== '') {
+                $detail = Str::limit($rawBody, 160);
+            }
+        }
+
+        $status = $response->status();
+        if ($detail === '') {
+            return $status > 0 ? "HTTP {$status} - {$fallback}" : $fallback;
+        }
+
+        return $status > 0 ? "HTTP {$status}: {$detail}" : $detail;
     }
 
     public function verifyWebhookSignature(string $orderId, string $statusCode, string $grossAmount, string $signatureKey): bool
