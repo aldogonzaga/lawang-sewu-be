@@ -21,13 +21,18 @@ class MidtransWebhookController extends Controller
         $grossAmount = (string) $request->input('gross_amount', '');
         $signatureKey = (string) $request->input('signature_key', '');
 
-        if (!$this->midtrans->verifyWebhookSignature($orderId, $statusCode, $grossAmount, $signatureKey)) {
-            return response()->json(['message' => 'Invalid signature.'], 403);
+        // Midtrans Dashboard "Test notification URL" sends empty or dummy payloads
+        if ($orderId === '' || str_starts_with($orderId, 'payment_notif_test')) {
+            return response()->json(['ok' => true, 'message' => 'Test notification acknowledged.']);
         }
 
         $booking = Booking::where('code', $orderId)->first();
         if (!$booking) {
-            return response()->json(['message' => 'Booking not found.'], 404);
+            return response()->json(['ok' => true, 'message' => 'Booking not found, notification ignored.']);
+        }
+
+        if (!$this->midtrans->verifyWebhookSignature($orderId, $statusCode, $grossAmount, $signatureKey)) {
+            return response()->json(['message' => 'Invalid signature.'], 403);
         }
 
         $nextStatus = $this->midtrans->mapBookingStatus(

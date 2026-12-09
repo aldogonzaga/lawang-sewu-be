@@ -14,6 +14,7 @@ Route::get('/ticket-types', [PublicCatalogController::class, 'ticketTypes']);
 Route::get('/announcements', [PublicCatalogController::class, 'announcements']);
 
 // Midtrans Payment Notification Webhook
+Route::get('/midtrans/webhook', fn () => response()->json(['ok' => true]));
 Route::post('/midtrans/webhook', [MidtransWebhookController::class, 'handle']);
 
 // Visitor Auth

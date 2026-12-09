@@ -228,7 +228,20 @@ class ApiIntegrationTest extends TestCase
                 && ($request['enabled_payments'] ?? []) === ['other_qris'];
         });
 
-        // Invalid webhook signature is rejected
+        // Dashboard "Test notification URL" ping returns 200 OK
+        $this->postJson('/api/midtrans/webhook', [])
+            ->assertOk()
+            ->assertJsonPath('ok', true);
+
+        $this->postJson('/api/midtrans/webhook', [
+            'order_id' => 'payment_notif_test_12345',
+            'status_code' => '200',
+            'gross_amount' => '10000.00',
+            'transaction_status' => 'settlement',
+        ])->assertOk()
+            ->assertJsonPath('ok', true);
+
+        // Invalid webhook signature is rejected for an existing booking
         $this->postJson('/api/midtrans/webhook', [
             'order_id' => $bookingCode,
             'status_code' => '200',
