@@ -10,6 +10,7 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\DB;
 
 class AdminController extends Controller
 {
@@ -254,15 +255,20 @@ class AdminController extends Controller
             ], 422);
         }
 
-        if ($booking->used) {
-            return response()->json([
-                'ok' => false,
-                'reason' => 'Tiket ini sudah digunakan.',
+        if ($booking->used || $booking->scanned_qty >= $booking->qty) {
+             return response()->json([
+        'ok' => false,
+        'reason' => 'Semua tiket dalam pemesanan ini sudah digunakan.',
             ], 422);
         }
 
-        $booking->used = true;
-        $booking->used_at = now();
+        $booking->scanned_qty++;
+        $booking->used = $booking->scanned_qty >= $booking->qty;
+
+        if ($booking->used) {
+            $booking->used_at = now();
+        }
+
         $booking->save();
 
         return response()->json([

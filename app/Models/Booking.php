@@ -25,6 +25,7 @@ class Booking extends Model
         'status',
         'used',
         'used_at',
+        'scanned_qty',
     ];
 
     protected function casts(): array
@@ -36,6 +37,7 @@ class Booking extends Model
             'total_price' => 'integer',
             'used' => 'boolean',
             'used_at' => 'datetime',
+            'scanned_qty' => 'integer',
         ];
     }
 
@@ -99,6 +101,8 @@ class Booking extends Model
             'variant' => $this->variant,
             'ticketName' => $this->ticket_name,
             'qty' => $this->qty,
+            'scanned_qty' => $this->scanned_qty,
+            'remaining_qty' => max(0, $this->qty - $this->scanned_qty),
             'paymentMethod' => $this->payment_method,
             'used' => $this->used,
             'locked' => $this->used || in_array($visitorStatus, ['Used', 'Expired', 'Batal'], true),
@@ -113,6 +117,8 @@ class Booking extends Model
             'name' => $this->visitor_name,
             'date' => $this->visit_date ? Carbon::parse($this->visit_date)->format('Y-m-d') : '',
             'qty' => $this->qty,
+            'scanned_qty' => $this->scanned_qty,
+            'remaining_qty' => max(0, $this->qty - $this->scanned_qty),
             'status' => $this->status,
             'ticket' => $this->ticket_name,
             'variant' => $this->variant,

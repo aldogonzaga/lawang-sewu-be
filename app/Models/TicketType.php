@@ -18,6 +18,7 @@ class TicketType extends Model
         'active',
         'image_pos',
         'sort_order',
+        'scanned_qty',
     ];
 
     protected function casts(): array
@@ -26,6 +27,7 @@ class TicketType extends Model
             'price' => 'integer',
             'active' => 'boolean',
             'sort_order' => 'integer',
+            'scanned_qty' => 'integer',
         ];
     }
 
