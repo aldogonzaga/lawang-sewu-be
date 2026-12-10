@@ -1,0 +1,27 @@
+[package]
+name = "username/appname"
+version = "0.1.0"
+description = "Description of your app"
+license = "MIT"
+
+[[module]]
+name = "core"
+source = "./target/wasm32-wasi/release/app.wasm"
+abi = "wasi"
+
+# Optional: define more modules if needed
+# [[module]]
+# name = "helper"
+# source = "./helper.wasm"
+# abi = "wasi"
+
+[[command]]
+name = "migrate"
+module = "core"
+main_args = ["migrate"] # Optional: pass arguments to the command
+
+# You can define additional commands
+# [[command]]
+# name = "serve"
+# module = "core"
+# main_args = ["serve"]
