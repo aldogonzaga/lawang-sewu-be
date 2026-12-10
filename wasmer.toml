@@ -17,8 +17,8 @@ abi = "wasi"
 
 [[command]]
 name = "migrate"
-module = "core"
-main_args = ["migrate"] # Optional: pass arguments to the command
+module = "php"
+main_args = ["artisan", "migrate", "--force"] # Optional: pass arguments to the command
 
 # You can define additional commands
 # [[command]]
