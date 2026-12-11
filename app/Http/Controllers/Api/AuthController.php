@@ -49,10 +49,12 @@ class AuthController extends Controller
             ]);
         }
 
-        $token = $user->createToken('visitor-google');
+        $accessToken = $user->createToken('visitor-google')->plainTextToken;
 
         return redirect()->away(
-            rtrim(env('FRONTEND_URL'), '/') . '/#google-auth?token=' . rawurlencode($token)
+            rtrim(env('FRONTEND_URL'), '/')
+            . '/#google-auth?token='
+            . rawurlencode($accessToken)
         );
     }
 
