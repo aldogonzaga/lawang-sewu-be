@@ -9,6 +9,9 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/health', fn () => response()->json(['ok' => true]));
 
+Route::get('/auth/google/redirect', [AuthController::class, 'googleRedirect']);
+Route::get('/auth/google/callback', [AuthController::class, 'googleCallback']);
+
 // Public catalog & announcements
 Route::get('/ticket-types', [PublicCatalogController::class, 'ticketTypes']);
 Route::get('/announcements', [PublicCatalogController::class, 'announcements']);
