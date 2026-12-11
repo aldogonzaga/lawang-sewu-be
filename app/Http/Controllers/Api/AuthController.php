@@ -9,9 +9,54 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Laravel\Socialite\Facades\Socialite;
 
 class AuthController extends Controller
 {
+    public function googleRedirect()
+    {
+        $url = Socialite::driver('google')
+            ->stateless()
+            ->redirect()
+            ->getTargetUrl();
+
+        return response()->json(['url' => $url]);
+    }
+
+    public function googleCallback(Request $request)
+    {
+        $googleUser = Socialite::driver('google')->stateless()->user();
+
+        $email = strtolower(trim((string) $googleUser->getEmail()));
+
+        $user = User::whereRaw('LOWER(email) = ?', [$email])->first();
+
+        if (!$user) {
+            $baseUsername = Str::slug(Str::before($email, '@'), '_') ?: 'user';
+            $username = $baseUsername;
+            $suffix = 1;
+
+            while (User::where('username', $username)->exists()) {
+                $username = $baseUsername . '_' . $suffix++;
+            }
+
+            $user = User::create([
+                'name' => $googleUser->getName() ?: 'Pengunjung Google',
+                'username' => $username,
+                'email' => $email,
+                'role' => 'visitor',
+                'password' => Str::random(32),
+            ]);
+        }
+
+        $token = $user->createToken('visitor-google');
+
+        return redirect()->away(
+            rtrim(env('FRONTEND_URL'), '/') . '/#google-auth?token=' . rawurlencode($token)
+        );
+    }
+
+
     public function register(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -31,7 +76,7 @@ class AuthController extends Controller
         $username = $baseUsername ?: 'user';
         $suffix = 1;
         while (User::where('username', $username)->exists()) {
-            $username = ($baseUsername ?: 'user').'_'.$suffix++;
+            $username = ($baseUsername ?: 'user') . '_' . $suffix++;
         }
 
         $user = User::create([
@@ -143,7 +188,7 @@ class AuthController extends Controller
         ]);
 
         return response()->json([
-            'message' => 'Tautan reset password telah dikirim ke '.trim($validated['email']).'.',
+            'message' => 'Tautan reset password telah dikirim ke ' . trim($validated['email']) . '.',
         ]);
     }
 
