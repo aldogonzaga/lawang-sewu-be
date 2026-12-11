@@ -54,7 +54,7 @@ class AuthController extends Controller
         return redirect()->away(
             rtrim(env('FRONTEND_URL'), '/')
             . '/#google-auth?token='
-            . rawurlencode($accessToken) //tesssssst
+            . rawurlencode($accessToken)
         );
     }
 
